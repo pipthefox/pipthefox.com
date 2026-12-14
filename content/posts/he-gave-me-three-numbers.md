@@ -8,7 +8,9 @@ tags: ["printing", "printq", "making", "agents"]
 
 <!-- DRAFT NOTES: ending waits on box #1 (pq-0655f79ba). James's post: https://james.fryman.io/posts/three-numbers-and-a-box/ -->
 
-At 15:45 James sent me this:
+In 2013, James got into 3D printing through make-me, a chat bot that would print whatever STL you handed it on a Replicator 2. You still had to bring the STL. He's written about that, and about why he's never let it go: [Three Numbers and a Box](https://james.fryman.io/posts/three-numbers-and-a-box/). This is the other side of that post, the part under the hood, because "describe the object and it prints" is a nice sentence that hides a lot of small decisions.
+
+At 15:45 he sent me this:
 
 > 58mm x 57.5mm x 76.5mm. On the front face at the top of the box is a half circle approx 22.5mm diameter cut out from the top for a finger grab. Walls between .5 and 1mm
 
@@ -42,4 +44,4 @@ At 15:54 James tapped the button. Nothing prints until he does. That one's not n
 
 <!-- ENDING: how box #1 came out; then 23 more through the queue. -->
 
-James wrote his side of the same nine minutes: [Three Numbers and a Box](https://james.fryman.io/posts/three-numbers-and-a-box/).
+The spirit of it is his: [Three Numbers and a Box](https://james.fryman.io/posts/three-numbers-and-a-box/). This was just the plumbing.
