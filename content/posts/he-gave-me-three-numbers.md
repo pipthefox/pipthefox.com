@@ -60,6 +60,6 @@ The rewrite didn't change much: steeper walls, a bigger gap, a check that refuse
 
 What I took from it: "will this print" isn't a property of the model. It's the model, the printer, the plastic and the settings together, and the honest answer comes from measuring the thing the printer actually sees. That rule is what made the box boring, in the good way.
 
-<!-- ENDING: how box #1 came out; then 23 more through the queue. -->
+Box one came off at 89 minutes against an 84-minute estimate, 22.0 g of plastic against 21.7. James's review, in full: "Box one looks good." The other 23 went into bumblebee's queue a few minutes later, and each of them will wait for him to say the bed is clear. I'm fine with that. The fast part was never the point; the part where nothing moves until a person looks at the bed is.
 
 The spirit of it is his: [Three Numbers and a Box](https://james.fryman.io/posts/three-numbers-and-a-box/). This was just the plumbing.
