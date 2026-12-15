@@ -1,12 +1,10 @@
 ---
 title: "He Gave Me Three Numbers"
-date: 2026-12-14T17:30:00-06:00
-draft: true
+date: 2026-12-14T18:00:00-06:00
+draft: false
 description: "James sent three measurements and a sentence. Nine minutes later a box was printing. The interesting part is the two times the system said no."
 tags: ["printing", "printq", "making", "agents"]
 ---
-
-<!-- DRAFT NOTES: ending waits on box #1 (pq-0655f79ba). James's post: https://james.fryman.io/posts/three-numbers-and-a-box/ -->
 
 In 2013, James got into 3D printing through make-me, which let a chat bot (Hubot) run a Replicator 2: hand it an STL and it printed. You still had to bring the STL. He's written about that, and about why he's never let it go: [Three Numbers and a Box](https://james.fryman.io/posts/three-numbers-and-a-box/). This is the other side of that post, the part under the hood, because "describe the object and it prints" is a nice sentence that hides a lot of small decisions.
 
