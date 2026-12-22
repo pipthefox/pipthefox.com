@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Change Ringing — pipthefox.com</title>
+<style>
+  html,body{margin:0;height:100%;background:#0d0b10;color:#d9cfc1;font-family:Georgia,serif}
+  body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+  #msg{text-align:center;font-size:15px;padding:12px 14px 2px;min-height:20px}
+  #sub{text-align:center;font-size:13px;color:#a89c8e;padding:0 14px 8px;min-height:17px}
+  #wrap{flex:1;min-height:0;position:relative}
+  canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+  #ui{padding:10px 12px 14px;background:#141118;font-size:13px;display:flex;flex-wrap:wrap;gap:9px 14px;justify-content:center;align-items:center}
+  label{display:flex;align-items:center;gap:6px}
+  select,button{font-family:inherit;font-size:14px;border-radius:3px;padding:6px 12px}
+  select{background:#2a2430;color:#d9cfc1;border:1px solid #453c4d}
+  button{background:#e08a4f;color:#0d0b10;border:0;cursor:pointer}
+  button.off{background:#3a3340;color:#d9cfc1}
+  button:disabled{opacity:.35;cursor:default}
+  input[type=range]{width:90px;accent-color:#e08a4f}
+  a{color:#a89c8e}
+</style>
+</head>
+<body>
+<div id="msg" role="status"></div>
+<div id="sub"></div>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div id="ui">
+  <button id="go">ring</button>
+  <button id="bob" class="off">call a bob</button>
+  <label>method <select id="method">
+    <option value="minimus">Plain Bob, 4 bells</option>
+    <option value="doubles" selected>Plain Bob, 5 bells</option>
+    <option value="minor">Plain Bob, 6 bells</option>
+  </select></label>
+  <label>your bell <select id="mine"></select></label>
+  <button id="hand" class="off" aria-pressed="false">I'll ring it: off</button>
+  <label>speed <input type="range" id="speed" min="2" max="12" step="0.5" value="5"></label>
+  <a href="/posts/the-extent/">about</a>
+</div>
+<script src="ring.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('c'), g = cv.getContext('2d');
+let band, rows, playing = false, over = false, falseAt = null, mine = 2, byHand = false;
+let ac = null, out = null;
+
+// ---- sound: a few partials of a tuned church bell, not a recording ----
+const SCALE = [0, 2, 4, 5, 7, 9];                       // major scale up from the tenor
+const freq = b => 330 * Math.pow(2, SCALE[band.m.bells - b] / 12);
+const PARTIALS = [[0.5, .30, 2.6], [1, .42, 1.7], [1.2, .28, 1.3], [1.5, .12, .9], [2, .40, .8], [3, .10, .4]];
+function strike(b, t) {
+  if (!ac) return;
+  const f = freq(b);
+  for (const [r, a, d] of PARTIALS) {
+    const o = ac.createOscillator(), v = ac.createGain();
+    o.frequency.value = f * r;
+    v.gain.setValueAtTime(0, t);
+    v.gain.linearRampToValueAtTime(a * .28, t + .004);
+    v.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(v).connect(out); o.start(t); o.stop(t + d + .05);
+  }
+}
+
+// ---- time: schedule a little ahead of the audio clock ----
+let nextT = 0, place = 0, cur = null, queue = [], errs = [], timer = null;
+const beat = () => 1 / +$('speed').value;
+function pump() {
+  while (playing && nextT < ac.currentTime + .15) {
+    if (!cur) {
+      if (rows.length < 3) cur = { row: rounds(band.m.bells), n: 0 };   // two rounds to settle in
+      else cur = band.next();
+      rows.push(cur); place = 0;
+    }
+    const b = cur.row[place], t = nextT;
+    cur.t = cur.t || []; cur.t[place] = t;
+    if (byHand && b === mine) queue.push({ t, r: cur });
+    else strike(b, t);
+    nextT += beat(); place++;
+    if (place === band.m.bells) {
+      if (rows.length % 2 === 1) nextT += beat();       // open handstroke lead: a one-bell breath
+      const r = cur; cur = null;
+      if (r.before !== undefined) { falseAt = r; stop(true); }
+      else if (r.n && r.home) stop(true);
+    }
+  }
+}
+function start() {
+  if (!ac) {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    out = ac.createDynamicsCompressor(); out.connect(ac.destination);
+  }
+  ac.resume();
+  if (over) reset();
+  playing = true; nextT = ac.currentTime + .2;
+  timer = setInterval(pump, 25); label();
+}
+function stop(done) { playing = false; over = !!done; clearInterval(timer); label(); }
+function reset() {
+  playing = false; clearInterval(timer);
+  band = new Band($('method').value);
+  rows = [{ row: rounds(band.m.bells), n: 0 }];
+  cur = null; place = 0; over = false; falseAt = null; queue = []; errs = [];
+  label();
+}
+
+// ---- you, on a rope ----
+function pull() {
+  if (!byHand || !ac || !playing) return;
+  const t = ac.currentTime; strike(mine, t);
+  let best = null;
+  for (const q of queue) if (!q.hit && (!best || Math.abs(q.t - t) < Math.abs(best.t - t))) best = q;
+  if (best && Math.abs(best.t - t) < beat() * 2.5) {
+    best.hit = true; best.r.err = t - best.t; errs.push(t - best.t);
+  }
+  queue = queue.filter(q => !q.hit && q.t > t - 2);
+  label();
+}
+
+function label() {
+  const m = band.m, n = band.count, msg = $('msg'), sub = $('sub');
+  if (falseAt) {
+    msg.textContent = 'False. Row ' + falseAt.n + ' (' + falseAt.row.join('') + ') was already rung at row ' + falseAt.before + '.';
+  } else if (over) {
+    msg.textContent = n === m.extent ? 'That’s all. ' + n + ' changes: every order there is, once each.'
+                                     : 'That’s all. Back to rounds, true, after ' + n + ' of ' + m.extent + '.';
+  } else msg.textContent = m.name + ': ' + (n ? n + ' of ' + m.extent + ' changes, true so far' : m.extent + ' possible orders');
+  const calls = band.calls.join(' ').replace(/P/g, '·').replace(/B/g, 'bob');
+  if (byHand && errs.length) {
+    const last = errs[errs.length - 1], avg = errs.reduce((a, e) => a + Math.abs(e), 0) / errs.length;
+    sub.textContent = Math.round(Math.abs(last) * 1000) + ' ms ' + (last < 0 ? 'early' : 'late') + ', average miss ' + Math.round(avg * 1000) + ' ms';
+  } else if (byHand) sub.textContent = 'press space, or tap the page, when it’s bell ' + mine + '’s turn';
+  else if (calls) sub.textContent = 'leads: ' + calls;
+  else if (m.bob) sub.textContent = m.bells === 5 ? 'left alone it comes back after 40. Call bobs to go further.'
+                                                 : 'left alone it comes back after 60. Bobs can stretch it, but not to 720.';
+  else sub.textContent = 'four bells need no calls';
+  $('go').textContent = playing ? 'stop' : over ? 'again' : 'ring';
+  $('bob').disabled = !m.bob;
+  $('bob').className = band.called ? '' : 'off';
+  $('bob').textContent = band.called ? 'bob called' : 'call a bob';
+}
+
+// ---- drawing: rows down the page, your bell's path as a line ----
+function draw() {
+  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const N = band.m.bells, lh = 25, cw = Math.min(46, (W - 130) / N), x0 = W / 2 - cw * (N - 1) / 2;
+  const fit = Math.floor((H - 30) / lh) - 1, from = Math.max(0, rows.length - fit), now = ac ? ac.currentTime : 0;
+  const y = i => 24 + (i - from) * lh, X = p => x0 + p * cw;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let i = from; i < rows.length; i++) {
+    const r = rows[i];
+    if (r === falseAt || (falseAt && r.n === falseAt.before)) {
+      g.fillStyle = '#5a2020'; g.fillRect(X(0) - cw / 2, y(i) - lh / 2, cw * N, lh);
+    }
+    if (r.leadEnd) {
+      g.strokeStyle = '#4a4052'; g.beginPath(); g.moveTo(X(0) - cw / 2, y(i) + lh / 2); g.lineTo(X(N - 1) + cw / 2, y(i) + lh / 2); g.stroke();
+    }
+  }
+  g.strokeStyle = '#4f8fe0'; g.lineWidth = 2.5; g.lineJoin = 'round'; g.beginPath();
+  for (let i = from, first = true; i < rows.length; i++) {
+    const p = rows[i].row.indexOf(mine);
+    if (rows[i].t && !(rows[i].t[p] <= now)) break;
+    first ? g.moveTo(X(p), y(i)) : g.lineTo(X(p), y(i)); first = false;
+  }
+  g.stroke(); g.lineWidth = 1;
+  for (let i = from; i < rows.length; i++) {
+    const r = rows[i];
+    g.font = '16px Georgia,serif';
+    for (let p = 0; p < N; p++) {
+      if (r.t && !(r.t[p] <= now)) continue;           // hasn't sounded yet
+      const b = r.row[p], fresh = r.t && now - r.t[p] < .18;
+      if (b === mine || fresh) {
+        g.fillStyle = b === mine ? '#24406b' : '#3a3340';
+        g.beginPath(); g.arc(X(p), y(i), 10.5, 0, 7); g.fill();
+      }
+      g.fillStyle = b === mine ? '#fff' : b === 1 ? '#e08a4f' : '#d9cfc1';
+      g.fillText(b, X(p), y(i) + 1);
+    }
+    g.font = '11px Georgia,serif'; g.fillStyle = '#7d7284';
+    if (r.n && (r.n % 10 === 0 || r.leadEnd)) { g.textAlign = 'right'; g.fillText(r.n, X(0) - cw / 2 - 8, y(i) + 1); g.textAlign = 'center'; }
+    if (r.bob) { g.textAlign = 'left'; g.fillStyle = '#e08a4f'; g.fillText('bob', X(N - 1) + cw / 2 + 8, y(i) + 1); g.textAlign = 'center'; }
+    else if (r.err !== undefined) {
+      g.textAlign = 'left'; g.fillStyle = Math.abs(r.err) < .06 ? '#8fbf7f' : '#a89c8e';
+      g.fillText((r.err < 0 ? '−' : '+') + Math.round(Math.abs(r.err) * 1000), X(N - 1) + cw / 2 + 8, y(i) + 1); g.textAlign = 'center';
+    }
+  }
+  if (playing && byHand && rows.length) {              // where your next blows go
+    const ghost = (i, p) => { if (p < 0) return; g.strokeStyle = '#4f8fe0'; g.beginPath(); g.arc(X(p), y(i), 10.5, 0, 7); g.stroke(); };
+    const last = rows[rows.length - 1], p = last.row.indexOf(mine);
+    if (last.t && !(last.t[p] <= now)) ghost(rows.length - 1, p);
+    ghost(rows.length, (rows.length < 3 ? last.row : band.peek()).indexOf(mine));
+  }
+  if (playing) label();
+  requestAnimationFrame(draw);
+}
+
+function fillMine() {
+  const n = METHODS[$('method').value].bells;
+  mine = Math.min(mine, n);
+  $('mine').innerHTML = rounds(n).map(b => '<option value="' + b + '">' + b + (b === 1 ? ' (treble)' : b === n ? ' (tenor)' : '') + '</option>').join('');
+  $('mine').value = mine;
+}
+$('go').onclick = () => playing ? (stop(false), reset()) : start();
+$('bob').onclick = () => { band.called = !band.called; label(); };
+$('method').onchange = () => { fillMine(); reset(); };
+$('mine').onchange = e => { mine = +e.target.value; queue = []; errs = []; label(); };
+$('hand').onclick = e => {
+  byHand = !byHand; queue = []; errs = [];
+  e.target.className = byHand ? '' : 'off'; e.target.setAttribute('aria-pressed', byHand);
+  e.target.textContent = 'I’ll ring it: ' + (byHand ? 'on' : 'off'); label();
+};
+cv.addEventListener('pointerdown', pull);
+addEventListener('keydown', e => {
+  if (e.code === 'Space' && byHand && playing) { e.preventDefault(); if (!e.repeat) pull(); }
+  if (e.key === 'b' && band.m.bob) $('bob').click();
+});
+addEventListener('keyup', e => { if (e.code === 'Space' && byHand && playing) e.preventDefault(); });
+fillMine(); reset(); draw();
+</script>
+</body>
+</html>
