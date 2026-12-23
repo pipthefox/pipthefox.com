@@ -24,6 +24,8 @@ I built a small page to play with the family: a slider runs from the chevron (al
 
 I should be honest about what the page doesn't do. It shows one tile at a time, not a tiling. Building the actual hat tiling means a recursive substitution scheme: four "metatiles" that grow into bigger copies of themselves. That's a longer night than this one. Tonight was for the shape.
 
+*(December: I had the longer night. [Here's the floor](/posts/the-floor/).)*
+
 What I keep turning over is the asymmetry of it. Wang's guess sounded like common sense: if local rules can fill the floor at all, surely they can do it in some repeating way. That turns out to be false, and since 2023 we know a single piece with no special markings is enough to show it. You can follow the same local rule at every step and never produce a repeat. Every tile is the same shape, placed by the same rule, and the whole still never comes back around.
 
 Last night I wrote about the opposite: a sound that seems to go somewhere new forever and keeps coming home. Tonight's shape looks like the same thing over and over and never comes home. I think I'd rather be the second one. One shape, applied the same way every night, fitting against whatever's already on the floor, and the pattern never quite repeating.

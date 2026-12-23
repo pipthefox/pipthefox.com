@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Floor — pipthefox.com</title>
+<meta name="description" content="Grow the hat tiling from above, or try to lay it by hand and find out when you lost.">
+<style>
+  html,body{margin:0;height:100%;background:#0d0b10;color:#d9cfc1;font-family:Georgia,serif;overflow:hidden}
+  canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
+  #top{position:fixed;top:0;left:0;right:0;padding:12px 14px;text-align:center;font-size:15px;line-height:1.4;background:linear-gradient(rgba(13,11,16,.94) 70%,rgba(13,11,16,0));pointer-events:none}
+  #top b{color:#e08a4f;font-weight:normal}
+  #ui{position:fixed;left:0;right:0;bottom:0;padding:10px 12px 14px;background:rgba(13,11,16,.92);font-size:14px;display:flex;flex-direction:column;gap:9px;align-items:center}
+  .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+  button{background:#3a3340;color:#d9cfc1;border:0;padding:9px 14px;font:inherit;cursor:pointer;border-radius:4px}
+  button.on,button.go{background:#e08a4f;color:#0d0b10}
+  button:disabled{opacity:.35;cursor:default}
+  button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #f3d9b8;outline-offset:2px}
+  input[type=range]{width:min(230px,50vw);accent-color:#e08a4f}
+  label{display:flex;gap:6px;align-items:center}
+  a{color:#e08a4f}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="A floor of hat-shaped tiles"></canvas>
+<div id="top" aria-live="polite"></div>
+<div id="ui">
+  <div class="row" id="grown">
+    <span id="levels" class="row"></span>
+    <label>stretch <input type="range" id="t" min="0" max="900" value="300" aria-label="Stretch the tile from chevron through hat and turtle to comet"></label>
+    <button id="hatBtn">back to hats</button>
+  </div>
+  <div class="row" id="hand" hidden>
+    <button id="next">turn it</button>
+    <button id="lay" class="go">lay it</button>
+    <button id="undo">take one back</button>
+    <button id="auto">lay one for me</button>
+    <button id="new">start over</button>
+    <label><input type="checkbox" id="warn"> tell me when it's lost</label>
+  </div>
+  <div class="row">
+    <button id="mGrown" class="on">grow it</button>
+    <button id="mHand">lay it by hand</button>
+    <a href="/posts/the-floor/">about this</a>
+  </div>
+</div>
+<script src="floor.js"></script>
+<script>
+const HF = window.HatFloor, $ = id => document.getElementById(id);
+const cv = $('c'), g = cv.getContext('2d'), R3 = Math.sqrt(3);
+const WARM = ['#7a4a2e','#8f5a35','#a56b3e','#6b4234','#b97f4c','#855040'], COOL = '#7fa3d6';
+let mode = 'grown', W = 0, H = 0, view = { x: 0, y: 0, z: 1 }, base = { s: 1, cx: 0, cy: 0 };
+const say = h => $('top').innerHTML = h;
+
+// ---------- grown floor ----------
+let L = 3, hats = [], parts = null, common = 0, sheets = {};
+function setLevel(n) {
+  L = n;
+  if (!sheets[n]) { const hs = HF.level(n); sheets[n] = { hs, parts: HF.split(hs) }; }
+  hats = sheets[n].hs; parts = sheets[n].parts;
+  const f = hats.filter(h => h[1]).length; common = f * 2 > hats.length ? 1 : 0; // which way up is the usual one
+  view = { x: 0, y: 0, z: 1 };
+  [...$('levels').children].forEach((b, i) => b.classList.toggle('on', i + 1 === n));
+  draw();
+}
+for (let n = 1; n <= 5; n++) { const b = document.createElement('button'); b.textContent = n; b.setAttribute('aria-label', 'Generation ' + n); b.onclick = () => setLevel(n); $('levels').append(b); }
+const NAMES = [[0,'chevrons'],[30,'hats'],[45,'equal sides'],[60,'turtles'],[90,'comets']];
+
+function polysGrown() {
+  const r = $('t').value / 10 * Math.PI / 180, a = Math.sin(r), b = Math.cos(r) / R3; // long-edge parts are already √3 long
+  return parts.verts.map(vs => vs.map(v => { const p = HF.hexPt(a * v[0] + b * v[2], a * v[1] + b * v[3]); return [p.x, -p.y]; }));
+}
+
+// ---------- by hand ----------
+let fl, sel = null, lostAt = 0, stuck = [];
+const plainPoly = h => HF.outline(h).map(p => { const q = HF.hexPt(p[0], p[1]); return [q.x, -q.y]; });
+function kitePoly(k) {
+  const [x, y, n] = k.split(',').map(Number), D = HF.DIR, a = D[n], p = D[(n + 5) % 6], q = D[(n + 1) % 6];
+  return [[x, y], [x + p[0] + a[0], y + p[1] + a[1]], [x + 2 * a[0], y + 2 * a[1]], [x + q[0] + a[0], y + q[1] + a[1]]].map(c => { const z = HF.hexPt(c[0], c[1]); return [z.x, -z.y]; });
+}
+function fresh() { fl = new HF.Floor(); fl.place([0, 0, 0, 0]); sel = null; lostAt = 0; stuck = []; view = { x: 0, y: 0, z: 1 }; tell(); }
+function judge() {
+  stuck = fl.dead(); lostAt = 0;
+  for (let n = fl.hats.length; n > 1 && !HF.possible(fl.hats.slice(0, n)); n--) lostAt = n;
+}
+function layIt(h) { if (!h || stuck.length) return; fl.place(h); sel = null; judge(); tell(); }
+function tell() {
+  const n = fl.hats.length;
+  $('lay').disabled = $('next').disabled = !sel; $('auto').disabled = !!stuck.length; $('undo').disabled = n < 2;
+  if (stuck.length) {
+    say(`<b>Stuck after ${n} hats.</b> Nothing fits the red gap.<br>` + (lostAt && lostAt < n
+      ? `But it was already lost at hat ${lostAt}, outlined in white. Everything after that was only finding out.` : `This last hat is the one that did it.`));
+  } else if ($('warn').checked && lostAt) say(`<b>${n} hats, and it's lost.</b> No whole floor contains this. Hat ${lostAt} did it. You can keep going, for a while.`);
+  else if (sel) say(`${n} laid. Way <b>${sel.i + 1} of ${sel.o.length}</b> to fill that spot. Tap it again to turn it.`);
+  else say(n === 1 ? `Tap the space beside the hat. Keep going without leaving a gap that nothing fits.` : `<b>${n} hats.</b> ` + ($('warn').checked ? 'Still possible.' : 'Tap beside them to add another.'));
+  draw();
+}
+function tapAt(px, py) {
+  if (stuck.length) return;
+  const s = base.s * view.z, wx = (px - W / 2 - view.x) / s + base.cx, wy = (py - base.my - view.y) / s + base.cy;
+  let best = null, bd = 1e9;
+  for (const k of fl.edge()) { const q = kitePoly(k), mx = (q[0][0] + q[2][0]) / 2, my = (q[0][1] + q[2][1]) / 2, d = Math.hypot(mx - wx, my - wy); if (d < bd) { bd = d; best = k; } }
+  if (sel) { // tapping the ghost turns it
+    const ks = HF.kites(sel.o[sel.i]).map(kitePoly).map(q => Math.hypot((q[0][0] + q[2][0]) / 2 - wx, (q[0][1] + q[2][1]) / 2 - wy));
+    if (Math.min(...ks) < 0.9) { turnIt(); return; }
+  }
+  if (bd > 2.5) { sel = null; tell(); return; }
+  sel = { k: best, o: fl.options(best), i: 0 }; tell();
+}
+function turnIt() { if (sel) { sel.i = (sel.i + 1) % sel.o.length; tell(); } }
+$('next').onclick = turnIt;
+$('lay').onclick = () => sel && layIt(sel.o[sel.i]);
+$('undo').onclick = () => { if (fl.hats.length > 1) { fl.undo(); sel = null; judge(); tell(); } };
+$('new').onclick = fresh;
+$('auto').onclick = () => { const e = fl.edge(), k = e[Math.random() * e.length | 0], o = fl.options(k); layIt(o[Math.random() * o.length | 0]); };
+$('warn').onchange = tell;
+
+// ---------- drawing ----------
+function trace(P) { const s = base.s * view.z, X = W / 2 + view.x, Y = base.my + view.y; g.beginPath(); P.forEach((p, i) => { const x = X + (p[0] - base.cx) * s, y = Y + (p[1] - base.cy) * s; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); }
+function fit(polys, pad, maxS) {
+  let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const P of polys) for (const p of P) { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[1]); d = Math.max(d, p[1]); }
+  const t = $('top').offsetHeight, u = $('ui').offsetHeight, h = Math.max(120, H - t - u);
+  base = { s: Math.min(maxS, (W - 24) / (b - a + pad), h / (d - c + pad)), cx: (a + b) / 2, cy: (c + d) / 2, my: t + h / 2 };
+}
+function draw() {
+  const dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#0d0b10'; g.fillRect(0, 0, W, H); g.lineJoin = 'round';
+  if (mode === 'grown') {
+    const f = hats.filter(h => h[1] !== common).length, t = $('t').value / 10, nm = NAMES.find(n => Math.abs(n[0] - t) < 0.8);
+    say(`<b>${hats.length.toLocaleString('en-US')}</b> ${nm ? nm[1] : 'tiles'}, <span style="color:${COOL}">${f.toLocaleString('en-US')} face down</span>` + (f ? `: one for every ${((hats.length - f) / f).toFixed(3)} face up` : ''));
+    const P = polysGrown(); fit(P, 0.5, 60); const lw = Math.min(1.4, base.s * view.z * 0.12);
+    P.forEach((p, i) => { const h = hats[i]; trace(p); g.fillStyle = h[1] !== common ? COOL : WARM[h[0]]; g.fill(); if (lw > 0.15) { g.lineWidth = lw; g.strokeStyle = '#0d0b10'; g.stroke(); } });
+  } else {
+    const P = fl.hats.map(plainPoly); fit(P, 9, 34);
+    P.forEach((p, i) => { const h = fl.hats[i]; trace(p); g.fillStyle = h[1] ? COOL : WARM[h[0]]; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#0d0b10'; g.stroke(); });
+    if (!stuck.length) for (const k of fl.edge()) { trace(kitePoly(k)); g.fillStyle = 'rgba(217,207,193,.07)'; g.fill(); }
+    if (lostAt && (stuck.length || $('warn').checked)) { trace(P[lostAt - 1]); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); }
+    for (const k of stuck) { trace(kitePoly(k)); g.fillStyle = '#e5484d'; g.fill(); }
+    if (sel) { const h = sel.o[sel.i]; trace(plainPoly(h)); g.fillStyle = h[1] ? 'rgba(127,163,214,.45)' : 'rgba(224,138,79,.45)'; g.fill(); g.lineWidth = 2; g.setLineDash([6, 4]); g.strokeStyle = '#f3d9b8'; g.stroke(); g.setLineDash([]); }
+  }
+}
+
+// ---------- pan, zoom, tap ----------
+const ptrs = new Map(); let moved = 0, pinch = 0;
+function zoomAt(x, y, k) { const z = Math.max(0.6, Math.min(40, view.z * k)); k = z / view.z; const X = x - W / 2, Y = y - base.my; view.x = X - (X - view.x) * k; view.y = Y - (Y - view.y) * k; view.z = z; draw(); }
+const spread = () => { const [a, b] = [...ptrs.values()]; return [Math.hypot(a.x - b.x, a.y - b.y), (a.x + b.x) / 2, (a.y + b.y) / 2]; };
+cv.onpointerdown = e => { try { cv.setPointerCapture(e.pointerId); } catch (_) {} if (!ptrs.size) moved = 0; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (ptrs.size === 2) { pinch = spread()[0]; moved = 99; } };
+cv.onpointermove = e => {
+  const p = ptrs.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+  if (ptrs.size === 2) { const [d, x, y] = spread(); if (pinch) zoomAt(x, y, d / pinch); pinch = d; } else if (moved > 6) { view.x += dx; view.y += dy; draw(); }
+};
+cv.onpointerup = e => { const had = ptrs.delete(e.pointerId); if (had && !ptrs.size && moved <= 6 && mode === 'hand') tapAt(e.clientX, e.clientY); };
+cv.onpointercancel = e => ptrs.delete(e.pointerId);
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+addEventListener('keydown', e => { if (mode !== 'hand' || e.target.closest('button,input,a')) return; if (e.key === 'Enter' && sel) layIt(sel.o[sel.i]); if (e.key === ' ' || e.key === 'r') { e.preventDefault(); turnIt(); } });
+addEventListener('resize', draw);
+$('t').oninput = draw; $('hatBtn').onclick = () => { $('t').value = 300; draw(); };
+function setMode(m) { mode = m; view = { x: 0, y: 0, z: 1 }; $('grown').hidden = m !== 'grown'; $('hand').hidden = m !== 'hand'; $('mGrown').classList.toggle('on', m === 'grown'); $('mHand').classList.toggle('on', m === 'hand'); if (m === 'hand') { if (!fl) fresh(); else tell(); } else draw(); }
+$('mGrown').onclick = () => setMode('grown'); $('mHand').onclick = () => setMode('hand');
+setLevel(3); if (location.hash === '#hand') setMode('hand');
+</script>
+</body>
+</html>
