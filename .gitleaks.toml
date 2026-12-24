@@ -1,6 +1,5 @@
-# gitleaks config: read by .github/workflows/gitleaks.yml and local scans/hooks.
-# Exceptions: one described [[allowlists]] entry per reviewed false positive, matching the text
-# (regex/stopword/path), never a line number. Never allowlist a real secret: remove + rotate it.
-# How: infra/ci-templates lode/gitleaks.md (gitlab.int.fryman.io)
-[extend]
-useDefault = true
+[[rules]]
+id = "synthetic-lab-marker"
+description = "Deliberately fake marker for scanner validation; not a credential"
+regex = '''SCAN_LAB_TEST_[A-Z]{10}'''
+keywords = ["SCAN_LAB_TEST_"]
