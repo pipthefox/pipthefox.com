@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snow — pipthefox.com</title>
+<meta name="description" content="Type a few words. They become the weather, and the weather becomes a snowflake. Send it to someone.">
+<meta property="og:title" content="A snowflake made of words">
+<meta property="og:description" content="Type a few words. They become the weather, and the weather becomes a snowflake.">
+<meta property="og:image" content="https://pipthefox.com/snow/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  html,body{margin:0;height:100%;background:#0a101e;color:#d5deea;font-family:Georgia,serif;overflow:hidden}
+  body{display:flex;flex-direction:column;height:100dvh}
+  #top{padding:12px 14px 0;text-align:center;font-size:15px;line-height:1.4;min-height:42px}
+  #sky{flex:1;min-height:0;position:relative}
+  #c{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:manipulation}
+  #ui{padding:6px 12px 14px;font-size:15px;display:flex;flex-direction:column;gap:9px;align-items:center}
+  #strip{width:min(560px,94vw);height:58px;touch-action:none;cursor:crosshair}
+  .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+  input{background:#141d31;color:#eef3fa;border:1px solid #3a4a6b;border-radius:4px;padding:9px 11px;font:inherit;font-size:16px;width:min(320px,62vw)}
+  button{background:#26324b;color:#d5deea;border:0;padding:9px 14px;font:inherit;cursor:pointer;border-radius:4px}
+  button.go{background:#a9cbee;color:#0a101e}
+  button:focus-visible,input:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #f0b27a;outline-offset:2px}
+  a{color:#a9cbee}
+</style>
+</head>
+<body>
+<div id="top" aria-live="polite"></div>
+<div id="sky"><canvas id="c" role="img" aria-label="A snowflake growing"></canvas></div>
+<div id="ui">
+  <canvas id="strip" role="img" aria-label="The weather, one column per letter: taller is damper"></canvas>
+  <form class="row" id="f">
+    <input id="w" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Words to use as weather">
+    <button class="go">let it snow</button>
+  </form>
+  <div class="row">
+    <button id="send">copy a link to it</button>
+    <button id="six">six skies</button>
+    <button id="skip">finish it</button>
+    <a href="/posts/next-to-nothing/">about this</a>
+  </div>
+</div>
+<script src="flake.js"></script>
+<script>
+const S = window.Snow, $ = id => document.getElementById(id);
+const cv = $('c'), g = cv.getContext('2d'), st = $('strip'), sg = st.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FIRST = ['nix', 'peace on earth', 'next to nothing', 'hold your breath', 'nihil'];
+const PACE = 150;                                   // steps a second
+let G, text = '', skies, rush = false, zoom = 60, last = 0, owed = 0, dirty = true, touched = false;
+const say = s => { $('top').textContent = s; };
+
+const off = document.createElement('canvas'), W = 2 * S.RADIUS + 3; off.width = off.height = W;
+const og = off.getContext('2d'), img = og.createImageData(W, W), px = new Uint32Array(img.data.buffer);
+
+function start(t, six) {
+  text = t; const word = S.weather(t);
+  skies = [word];
+  if (six) skies = Array.from({ length: 6 }, () => word.map(() => Math.floor(Math.random() * 26)));
+  G = new S.Growing(skies); rush = calm; zoom = 60; owed = 0; dirty = true; drawStrip();
+}
+function paint() {
+  const f = G.flake, a = f.a, c = f.c, d = f.d, one = S.Flake.ONE, cells = f.cells, R = S.RADIUS;
+  for (let k = 0; k < cells.length; k++) {
+    const i = cells[k];
+    if (a[i] === 1) {
+      const m = Math.min(1, Math.max(0, (c[i] / one - .2) / 1.6));
+      px[i] = 0xff000000 | (175 + 80 * m) << 16 | (130 + 122 * m) << 8 | (90 + 160 * m);
+    } else {                                        // the air near the ice, where the damp has been used up
+      const s = Math.max(0, .5 - d[i] / one) * 2 * Math.min(1, (R - f.rad[i]) / 60);
+      px[i] = Math.min(170, 190 * s) << 24 | 0x0c0603;
+    }
+  }
+  og.putImageData(img, 0, 0);
+}
+function draw() {
+  const r = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#121b30'; g.fillRect(0, 0, cv.width, cv.height);
+  const z = Math.min(w, h) / 2 / zoom * r, o = S.RADIUS + 1.5;
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.setTransform(z, 0, z / 2, z * Math.sqrt(3) / 2, cv.width / 2 - z * (o + o / 2), cv.height / 2 - z * o * Math.sqrt(3) / 2);
+  g.drawImage(off, 0, 0);
+}
+function drawStrip() {
+  const r = devicePixelRatio || 1, w = st.clientWidth, h = st.clientHeight, sky = skies[0], n = sky.length;
+  st.width = Math.round(w * r); st.height = Math.round(h * r); sg.setTransform(r, 0, 0, r, 0, 0);
+  const cw = w / n, chars = Array.from(text), at = G.over() ? -1 : G.now(sky), top = v => (h - 20) * (1 - (v + 1) / 27);
+  for (let i = 0; i < n; i++) {
+    sg.fillStyle = i === at ? '#f0b27a' : '#4d6f9c';
+    if (skies.length === 6) skies.forEach((s, k) => { sg.globalAlpha = .8; sg.fillRect(i * cw + 1 + k * (cw - 2) / 6, top(s[i]), Math.max(1, (cw - 2) / 6 - 1), h - 20 - top(s[i])); });
+    else sg.fillRect(i * cw + 1, top(sky[i]), Math.max(1, cw - 2), h - 20 - top(sky[i]));
+    sg.globalAlpha = 1;
+    if (skies.length === 1) { sg.fillStyle = i === at ? '#f0b27a' : '#9fb0c9'; sg.font = Math.min(14, cw + 3) + 'px Georgia,serif'; sg.textAlign = 'center'; sg.fillText(chars[i] || '', (i + .5) * cw, h - 5); }
+  }
+}
+function finished() {
+  if (touched) return;
+  say(skies.length === 6 ? 'Six arms, six skies. Nothing else about it was changed.'
+    : 'That’s “' + text + '”. The same words always grow the same flake.');
+}
+function frame(now) {
+  const dt = Math.min(100, now - last); last = now;
+  if (!G.over()) {
+    owed = rush ? 1e9 : Math.min(owed + dt * PACE / 1000, 12);
+    const t0 = performance.now(); let did = 0;
+    while (owed >= 1 && performance.now() - t0 < (rush ? 28 : 11) && G.step()) { owed--; did++; }
+    if (did) { dirty = true; drawStrip(); }
+    if (G.over()) { drawStrip(); finished(); }
+  }
+  const want = Math.max(50, G.flake.reach * 1.12), was = zoom;
+  zoom += (want - zoom) * (calm ? 1 : Math.min(1, dt / 400)); if (Math.abs(want - zoom) < .05) zoom = want;
+  if (dirty) paint();
+  if (dirty || zoom !== was || cv.width !== Math.round(cv.clientWidth * (devicePixelRatio || 1)) || cv.height !== Math.round(cv.clientHeight * (devicePixelRatio || 1))) draw();
+  dirty = false; requestAnimationFrame(frame);
+}
+
+function fromBox() {
+  const t = $('w').value.trim() || 'nix'; $('w').value = t; touched = false;
+  history.replaceState(null, '', '#' + encodeURIComponent(t)); start(t);
+  say('Every letter is a bit of weather: a is the driest air, z the dampest. Tap an arm to snap it.');
+}
+$('f').onsubmit = e => { e.preventDefault(); fromBox(); $('w').blur(); };
+$('six').onclick = () => { touched = false; start(text, true); say('Now each arm gets a weather of its own.'); };
+$('skip').onclick = () => { rush = true; };
+$('send').onclick = async () => {
+  const url = location.origin + location.pathname + '#' + encodeURIComponent(text);
+  try { await navigator.clipboard.writeText(url); say('Copied. The link holds only the words. The flake grows again when it’s opened.'); }
+  catch (e) { say(url); }
+  touched = true;
+};
+// draw the weather by hand: it spells whatever it spells
+function pull(e) {
+  const b = st.getBoundingClientRect(), n = skies[0].length;
+  const i = Math.max(0, Math.min(n - 1, Math.floor((e.clientX - b.left) / b.width * n)));
+  const v = Math.max(0, Math.min(25, Math.round(26 - 27 * (e.clientY - b.top) / (b.height - 20))));
+  const word = skies[0].map(x => String.fromCharCode(97 + x)); word[i] = String.fromCharCode(97 + v);
+  text = word.join(''); $('w').value = text; skies = [S.weather(text)]; G.skies = skies; G.six = false; drawStrip();
+}
+let pulling = false;
+st.onpointerdown = e => { pulling = true; st.setPointerCapture(e.pointerId); pull(e); };
+st.onpointermove = e => { if (pulling) pull(e); };
+st.onpointerup = st.onpointercancel = () => { if (pulling) { pulling = false; fromBox(); } };
+// tap an arm to break it
+cv.onclick = e => {
+  const b = cv.getBoundingClientRect(), z = Math.min(b.width, b.height) / 2 / zoom;
+  const x = (e.clientX - b.left - b.width / 2) / z, y = (e.clientY - b.top - b.height / 2) / z;
+  const arm = Math.floor((Math.atan2(y, x) / (Math.PI / 3) + 6.5) % 6) % 6, f = G.flake;
+  let far = 0; for (const i of f.cells) if (f.a[i] === 1 && f.sector[i] === arm && f.rad[i] > far) far = f.rad[i];
+  if (far < 12) return;
+  f.snap(arm, Math.floor(far / 2)); dirty = true; touched = true;
+  say(G.over() ? 'Snapped. It had finished growing, so it stays that way.' : 'Snapped. Now watch the arm across from it. It hardly ever notices.');
+};
+addEventListener('resize', () => { drawStrip(); draw(); });
+
+function arrive() {
+  let t = ''; try { t = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
+  t = Array.from(t.replace(/\s+/g, ' ').trim()).slice(0, S.MAX).join('');
+  const sent = !!t; if (!sent) t = FIRST[Math.floor(Math.random() * FIRST.length)];
+  $('w').value = t; touched = false; start(t);
+  say(sent ? 'These words are the weather. This is what grows in it.' : 'Every letter is a bit of weather: a is the driest air, z the dampest. Type your own.');
+}
+addEventListener('hashchange', arrive);
+arrive(); requestAnimationFrame(t => { last = t; frame(t); });
+</script>
+</body>
+</html>
