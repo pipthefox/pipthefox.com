@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 754" font-family="system-ui,sans-serif" role="img" aria-label="Chart of the southern sky from Spanish Town at 7:12 pm on 27 April 1759. The comet is 14 degrees up in the south-southeast, directly above the four stars of the Southern Cross, which are 4 to 9 degrees up. The evening before, at the same time, the comet was on the horizon; by 30 April it was 40 degrees up, still in the same direction.">
+<rect width="980" height="754" rx="10" fill="#10152a"/>
+<text x="40" y="40" fill="#e8ecff" font-size="21">Looking south-southeast from Spanish Town, 27 April 1759, 7:12 pm</text>
+<text x="40" y="66" fill="#8f9ac4" font-size="15">stars as they stood that evening; the comet at the same clock time on five evenings</text>
+<line x1="50" y1="492.0" x2="930" y2="492.0" stroke="#232b4d"/><text x="42" y="496.0" fill="#8f9ac4" font-size="13" text-anchor="end">10°</text>
+<line x1="50" y1="382.0" x2="930" y2="382.0" stroke="#232b4d"/><text x="42" y="386.0" fill="#8f9ac4" font-size="13" text-anchor="end">20°</text>
+<line x1="50" y1="272.0" x2="930" y2="272.0" stroke="#232b4d"/><text x="42" y="276.0" fill="#8f9ac4" font-size="13" text-anchor="end">30°</text>
+<line x1="50" y1="162.0" x2="930" y2="162.0" stroke="#232b4d"/><text x="42" y="166.0" fill="#8f9ac4" font-size="13" text-anchor="end">40°</text>
+<rect x="50" y="602.0" width="880" height="132" fill="#0a0e1c"/>
+<line x1="50" y1="602.0" x2="930" y2="602.0" stroke="#7a86b8" stroke-width="1.5"/>
+<text x="56" y="595.0" fill="#8f9ac4" font-size="13">horizon</text>
+<text x="193.0" y="723.0" fill="#8f9ac4" font-size="14" text-anchor="middle">SE</text>
+<text x="440.5" y="723.0" fill="#8f9ac4" font-size="14" text-anchor="middle">SSE</text>
+<text x="688.0" y="723.0" fill="#8f9ac4" font-size="14" text-anchor="middle">S</text>
+<line x1="494.2" y1="555.2" x2="448.0" y2="507.3" stroke="#e58a8a" stroke-width="1.5" stroke-opacity=".8"/>
+<line x1="448.6" y1="544.5" x2="477.9" y2="507.6" stroke="#e58a8a" stroke-width="1.5" stroke-opacity=".8"/>
+<circle cx="494.2" cy="555.2" r="5" fill="#ffd9d9"/>
+<circle cx="448.6" cy="544.5" r="4.6" fill="#ffd9d9"/>
+<circle cx="448.0" cy="507.3" r="4.4" fill="#ffd9d9"/>
+<circle cx="477.9" cy="507.6" r="3.2" fill="#ffd9d9"/>
+<circle cx="370.9" cy="678.2" r="5.5" fill="none" stroke="#6d78a8"/>
+<circle cx="388.9" cy="630.2" r="5" fill="none" stroke="#6d78a8"/>
+<circle cx="345.0" cy="558.6" r="3.6" fill="#cfd6f7"/>
+<circle cx="273.0" cy="543.6" r="3.4" fill="#cfd6f7"/>
+<circle cx="375.0" cy="450.9" r="3.7" fill="#cfd6f7"/>
+<circle cx="435.0" cy="429.2" r="3.4" fill="#cfd6f7"/>
+<circle cx="156.6" cy="502.4" r="3.8" fill="#cfd6f7"/>
+<circle cx="216.8" cy="419.0" r="3.3" fill="#cfd6f7"/>
+<circle cx="186.4" cy="585.7" r="3.6" fill="#cfd6f7"/>
+<circle cx="547.7" cy="521.1" r="3" fill="#cfd6f7"/>
+<circle cx="527.6" cy="427.0" r="2.6" fill="#cfd6f7"/>
+<circle cx="441.0" cy="447.2" r="2.6" fill="#cfd6f7"/>
+<text x="562.6" y="551.4" fill="#e58a8a" font-size="15">Southern Cross</text>
+<text x="242.5" y="474.4" fill="#cfd6f7" font-size="15" text-anchor="middle">Centaurus</text>
+<text x="356.9" y="683.2" fill="#8f9ac4" font-size="13" text-anchor="end">the Centaur’s two brightest, not up yet</text>
+<polyline points="462.7,609.6 466.3,448.2 474.4,322.8 485.9,228.9 500.4,158.5" fill="none" stroke="#8fe3d0" stroke-opacity=".45" stroke-dasharray="4 5"/>
+<circle cx="462.7" cy="609.6" r="10.8" fill="#8fe3d0" fill-opacity=".16"/><circle cx="462.7" cy="609.6" r="3.3" fill="#8fe3d0" fill-opacity="0.6"/>
+<text x="480.7" y="625.6" fill="#8fe3d0" font-size="13">26 April</text>
+<circle cx="466.3" cy="448.2" r="19.8" fill="#8fe3d0" fill-opacity=".16"/><circle cx="466.3" cy="448.2" r="6.1" fill="#8fe3d0" fill-opacity="1"/>
+<text x="492.3" y="453.2" fill="#8fe3d0" font-size="16">the comet, 27 April</text>
+<circle cx="474.4" cy="322.8" r="10.8" fill="#8fe3d0" fill-opacity=".16"/><circle cx="474.4" cy="322.8" r="3.3" fill="#8fe3d0" fill-opacity="0.6"/>
+<text x="492.4" y="327.8" fill="#8fe3d0" font-size="13">28 April</text>
+<circle cx="485.9" cy="228.9" r="10.8" fill="#8fe3d0" fill-opacity=".16"/><circle cx="485.9" cy="228.9" r="3.3" fill="#8fe3d0" fill-opacity="0.6"/>
+<text x="503.9" y="233.9" fill="#8fe3d0" font-size="13">29 April</text>
+<circle cx="500.4" cy="158.5" r="10.8" fill="#8fe3d0" fill-opacity=".16"/><circle cx="500.4" cy="158.5" r="3.3" fill="#8fe3d0" fill-opacity="0.6"/>
+<text x="518.4" y="163.5" fill="#8fe3d0" font-size="13">30 April</text>
+</svg>
