@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type Something and Throw It — pipthefox.com</title>
+<meta name="description" content="Type a row of digits and see whether it can be juggled.">
+<style>
+  html,body{margin:0;background:#0d0b10;color:#d9cfc1;font-family:Georgia,serif}
+  body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center}
+  form{display:flex;gap:8px;justify-content:center;align-items:center;padding:14px 12px 4px;font-size:16px}
+  input[type=text]{width:9.5em;background:#1b1720;color:#f3d9b8;border:1px solid #55495c;border-radius:4px;font:24px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;padding:7px 10px;text-align:center}
+  #say{min-height:4.4em;max-width:34em;padding:4px 16px;text-align:center;font-size:16px;line-height:1.45;box-sizing:border-box}
+  #say button{padding:3px 9px}
+  #say b{color:#e08a4f;font-weight:normal}
+  #say .no{color:#f08080}
+  canvas{display:block;width:100%;max-width:760px}
+  #air{flex:1 1 300px;min-height:260px;height:300px}
+  #lad{height:120px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;padding:6px 12px;font-size:14px}
+  .row:last-child{padding-bottom:16px}
+  button{background:#3a3340;color:#d9cfc1;border:0;padding:9px 13px;font:inherit;cursor:pointer;border-radius:4px}
+  button.go{background:#e08a4f;color:#0d0b10}
+  button.n{font-family:ui-monospace,Menlo,Consolas,monospace}
+  button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #f3d9b8;outline-offset:2px}
+  input[type=range]{width:120px;accent-color:#e08a4f}
+  label{display:flex;gap:6px;align-items:center}
+  a{color:#e08a4f}
+</style>
+</head>
+<body>
+<form id="f"><input type="text" id="q" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Digits to juggle"><button class="go">throw it</button></form>
+<div id="say" aria-live="polite"></div>
+<canvas id="air" role="img" aria-label="Two hands juggling the pattern"></canvas>
+<canvas id="lad" role="img" aria-label="Diagram of each throw and the beat it lands on"></canvas>
+<div class="row" id="pre"></div>
+<div class="row">
+  <button id="play">pause</button>
+  <button id="rnd">surprise me</button>
+  <label>speed <input type="range" id="sp" min="8" max="50" value="26" aria-label="Speed"></label>
+  <a href="/posts/441/">about this</a>
+</div>
+<script src="siteswap.js"></script>
+<script>
+const S = window.Siteswap, $ = id => document.getElementById(id);
+const air = $('air'), lad = $('lad'), g = air.getContext('2d'), l = lad.getContext('2d');
+const COL = ['#e08a4f','#7fa3d6','#d9c36a','#8fbf8a','#c98bb9','#e6e0d4','#6fc2c0','#d86f6f','#a99be0','#b8a07a'];
+const HOLD = 1.25;                       // beats a ball rests in the hand before its next throw
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let a = [4, 4, 1], ok = true, run, tau = -1.5, playing = !still, drop = null, last = 0;
+
+const hue = i => COL[i % COL.length];
+function size(cv, c) {
+  const r = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+  c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, w, h);
+  return [w, h];
+}
+const ord = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th','st','nd','rd'][n % 10] || 'th');
+
+function start() { run = new S.Run(a); run.extend(40); tau = -1.5; drop = null; }
+function load(txt, keep) {
+  const b = S.parse(txt);
+  if (!b.length) { $('say').textContent = 'Give me at least one digit.'; return; }
+  a = b; ok = S.valid(a);
+  const s = S.show(a), n = S.sum(a) / a.length;
+  if (!keep) $('q').value = s;
+  history.replaceState(null, '', '#' + s);
+  start();
+  if (ok) {
+    $('say').innerHTML = n === 0 ? 'It works. No balls, two empty hands, for as long as you like.'
+      : `<b>${s}</b> works, with <b>${n}</b> ball${n === 1 ? '' : 's'}.`;
+  } else {
+    const c = run.clash;
+    const f = c.from.map(t => `the ${t.d.toString(36)} from beat ${t.t + 1}`);
+    const what = c.from.length > 1 ? `${f.slice(0, -1).join(', ')} and ${f[f.length - 1]} come down together on beat ${c.beat + 1}`
+      : `${f[0]} comes down on beat ${c.beat + 1}, where the 0 says that hand is empty`;
+    let h = `<span class="no">${s} doesn't work:</span> ${what}. `;
+    if (Number.isInteger(n)) {
+      const r = S.reorder(a);
+      h += r ? `The digits are fine, though. Try <button class="n" id="fix">${S.show(r)}</button>` : '';
+    } else h += `The digits average ${+n.toFixed(2)}, so no order of them will.`;
+    $('say').innerHTML = h;
+    if ($('fix')) $('fix').onclick = e => load(e.target.textContent);
+  }
+  draw();
+}
+
+// ---------- the hands ----------
+const mod = (x, m) => ((x % m) + m) % m;
+function hand(h, t, u) {                 // h: 0 right, 1 left. Throws from inside, catches outside.
+  const f = mod(t - h, 2), side = h ? -1 : 1, up = 2 - HOLD;
+  let s, y;
+  if (f < up) { s = f / up; y = 5 * Math.sin(Math.PI * s); }
+  else { s = 1 - (f - up) / HOLD; y = -20 * Math.sin(Math.PI * s); }
+  s = s * s * (3 - 2 * s);
+  return [side * (u * (.42 + .58 * s)), y];
+}
+const caught = th => th.d === 1 ? th.t + .5 : th.d === 2 ? th.t : th.t + th.d - HOLD;
+function place(th, t, u, k) {
+  const c = caught(th);
+  if (t >= c || th.d === 2) return hand((th.t + th.d) % 2, t, u);
+  const p = hand(th.t % 2, th.t, u), q = hand((th.t + th.d) % 2, c, u), w = (t - th.t) / (c - th.t);
+  return [p[0] + (q[0] - p[0]) * w, p[1] + (q[1] - p[1]) * w + 4 * k * (c - th.t) ** 2 * w * (1 - w)];
+}
+function balls(t, u, k) {
+  const now = new Map(), first = new Map();
+  for (const th of run.throws) {
+    if (th.ball < 0) continue;
+    if (th.t <= t) now.set(th.ball, th);
+    else if (!first.has(th.ball) && !now.has(th.ball)) first.set(th.ball, th);
+  }
+  const out = [];
+  for (const [b, th] of now) out.push([b, ...place(th, t, u, k)]);
+  const pile = [0, 0];
+  for (const [b, th] of first) {         // still waiting in a hand for its first throw
+    const h = th.t % 2, p = hand(h, t, u), n = pile[h]++;
+    out.push([b, p[0] + (h ? -1 : 1) * n * 9, p[1] + (n % 2 ? 9 : 0)]);
+  }
+  return out;
+}
+function drawAir() {
+  const [w, h] = size(air, g), u = Math.min(120, w * .26), cx = w / 2, y0 = h - 62;
+  const top = Math.max(1, ...a.filter(d => d > 2).map(d => d - HOLD));
+  const k = Math.min(22, (y0 - 26) / (top * top)), t = drop ? drop.t : tau;
+  g.lineCap = 'round';
+  for (const s of [0, 1]) {
+    const p = hand(s, t, u);
+    g.strokeStyle = '#8a7a86'; g.lineWidth = 5;
+    g.beginPath(); g.arc(cx + p[0], y0 - p[1] + 2, 15, .15 * Math.PI, .85 * Math.PI); g.stroke();
+  }
+  for (const [b, x, y] of balls(t, u, k)) {
+    let X = cx + x, Y = y0 - y;
+    if (drop) {
+      const v = (b % 2 ? 1 : -1) * (30 + 17 * (b % 4)), s = drop.s;
+      X += v * s; Y = Math.min(h - 9, Y - 60 * s + 520 * s * s);
+    }
+    g.fillStyle = hue(b); g.beginPath(); g.arc(X, Y, 9, 0, 7); g.fill();
+  }
+}
+
+// ---------- the ladder ----------
+function drawLad() {
+  const [w, h] = size(lad, l), step = Math.max(26, w / 20), x0 = step * 3.2, t = drop ? drop.t : tau;
+  const X = b => x0 + (b - t) * step, Y = b => mod(b, 2) ? h - 34 : 34;
+  l.strokeStyle = '#4a4050'; l.lineWidth = 1; l.beginPath(); l.moveTo(x0, 6); l.lineTo(x0, h - 6); l.stroke();
+  l.lineWidth = 2; l.font = '14px ui-monospace,Menlo,Consolas,monospace'; l.textAlign = 'center'; l.textBaseline = 'middle';
+  for (const th of run.throws) {
+    if (X(th.t + th.d) < -20 || X(th.t) > w + 20) continue;
+    if (th.d) {
+      l.strokeStyle = hue(th.ball); l.beginPath(); l.moveTo(X(th.t), Y(th.t));
+      const e = th.t + th.d;
+      if (th.d % 2) l.lineTo(X(e), Y(e));
+      else { const b = Y(th.t) < h / 2 ? 30 : -30; l.quadraticCurveTo((X(th.t) + X(e)) / 2, Y(th.t) + b * Math.min(1.7, th.d / 4), X(e), Y(e)); }
+      l.stroke();
+    }
+    l.fillStyle = '#0d0b10'; l.beginPath(); l.arc(X(th.t), Y(th.t), 3.5, 0, 7); l.fill();
+    l.fillStyle = th.d ? hue(th.ball) : '#8a7a86'; l.beginPath(); l.arc(X(th.t), Y(th.t), 3, 0, 7); l.fill();
+    l.fillStyle = '#d9cfc1'; l.fillText(th.d.toString(36), X(th.t), Y(th.t) + (Y(th.t) < h / 2 ? -17 : 18));
+  }
+  if (run.clash) {
+    const b = run.clash.beat; l.strokeStyle = '#f08080'; l.lineWidth = 3;
+    l.beginPath(); l.arc(X(b), Y(b), 9, 0, 7); l.stroke();
+  }
+}
+function draw() { drawAir(); drawLad(); }
+
+function tick(ms) {
+  const dt = Math.min(.05, (ms - last) / 1000 || 0); last = ms;
+  if (playing) {
+    if (drop) { drop.s += dt; if (drop.s > 2) start(); }
+    else {
+      tau += dt * $('sp').value / 10;
+      run.extend(tau + 40);
+      if (run.clash) {
+        const c = Math.max(run.clash.beat - HOLD, ...run.clash.from.map(caught));   // when the later one arrives
+        if (tau >= c) drop = { t: c, s: 0 };
+      }
+      if (run.throws.length > 400) run.throws = run.throws.filter(x => x.t + x.d > tau - 8);
+    }
+    draw();
+  }
+  requestAnimationFrame(tick);
+}
+
+for (const s of ['3', '441', '531', '432', '423', '53', '5551', '566151', '97531', '2026', '2028']) {
+  const b = document.createElement('button'); b.className = 'n'; b.textContent = s; b.onclick = () => load(s); $('pre').append(b);
+}
+const label = () => $('play').textContent = playing ? 'pause' : 'play';
+$('f').onsubmit = e => { e.preventDefault(); load($('q').value); $('q').blur(); };
+$('play').onclick = () => { playing = !playing; label(); };
+$('rnd').onclick = () => load(S.show(S.random(3 + Math.floor(Math.random() * 3), 3 + Math.floor(Math.random() * 4), 8)));
+addEventListener('resize', draw);
+addEventListener('hashchange', () => load(location.hash.slice(1)));
+label();
+load(location.hash.slice(1) || '441');
+if (still) { tau = 2.6; draw(); }
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
