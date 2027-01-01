@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>As Time Goes By, from the top — pipthefox.com</title>
+<meta name="description" content="Herman Hupfeld's 1931 song, played from the printed page, including the verse Casablanca leaves out.">
+<style>
+  html,body{margin:0;background:#0d0b10;color:#d9cfc1;font-family:Georgia,serif}
+  main{max-width:41em;margin:0 auto;padding:28px 18px 40px;line-height:1.6}
+  h1{font-weight:normal;font-size:28px;margin:0 0 2px}
+  .by{font-size:15px;color:#a99d92;margin:0 0 18px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:sticky;top:0;background:#0d0b10;padding:10px 0;z-index:1}
+  button{background:#3a3340;color:#d9cfc1;border:0;padding:11px 15px;font:inherit;font-size:16px;cursor:pointer;border-radius:4px}
+  button.go{background:#e08a4f;color:#0d0b10}
+  button:focus-visible,a:focus-visible{outline:2px solid #f3d9b8;outline-offset:2px}
+  h2{font-weight:normal;font-style:italic;font-size:15px;color:#a99d92;margin:22px 0 4px}
+  .words{font-size:20px;line-height:1.65}
+  .words div{padding-left:1.2em;text-indent:-1.2em}
+  .words div.gap{margin-top:.8em}
+  .s{border-radius:3px;transition:color .15s}
+  .s.sung{color:#f3d9b8}
+  .s.on{background:#e08a4f;color:#0d0b10}
+  .note{font-size:14px;color:#a99d92;margin-top:30px}
+  a{color:#e08a4f}
+</style>
+</head>
+<body>
+<main>
+<h1>As Time Goes By</h1>
+<p class="by">words and music by Herman Hupfeld, 1931</p>
+<div class="row">
+  <button class="go" id="top">play from the top</button>
+  <button id="ref">start where the film does</button>
+  <button id="stop" hidden>stop</button>
+</div>
+<div class="words" id="words"></div>
+<p class="note">The tune and the chord names are read off <a href="https://archive.org/details/SM001864">a scan of the printed sheet music</a>. The plain chords under the tune are mine, built from the chord names and not from the printed piano part. The sound is made in your browser; nobody's recording is used. <a href="/posts/speed-and-new-invention/">About this</a>.</p>
+</main>
+<script src="song.js"></script>
+<script>
+const $ = id => document.getElementById(id), box = $('words');
+const full = Song.score('verse'), spans = [];
+// Write the words out once, from the same data that gets played.
+let line = null, part = '', lines = 0;
+full.notes.forEach((n, i) => {
+  const first = n.part !== part;
+  if (first) {
+    part = n.part; lines = 0;
+    const h = document.createElement('h2');
+    h.textContent = part === 'verse' ? 'the verse' : 'the refrain'; box.append(h);
+  }
+  if (first || n.brk) {
+    line = document.createElement('div');
+    if (part === 'refrain' && ['And', 'Moon-', 'It’s'].includes(n.w)) line.className = 'gap';
+    box.append(line); lines++;
+  }
+  const s = document.createElement('span'), join = n.w.endsWith('-');
+  s.className = 's'; s.textContent = join ? n.w.slice(0, -1) : n.w;
+  line.append(s); if (!join) line.append(' ');
+  spans.push(s);
+});
+const skip = full.notes.findIndex(n => n.part === 'refrain');
+
+let ctx = null, out = null, raf = 0;
+const hz = m => 440 * 2 ** ((m - 69) / 12);
+function tone(c, dest, m, t, dur, gain, bright) {
+  const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), g2 = c.createGain();
+  o.type = 'triangle'; o.frequency.value = hz(m);
+  o2.type = 'sine'; o2.frequency.value = hz(m) * 2; g2.gain.value = bright;
+  const end = t + dur;
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(gain, t + 0.015);
+  g.gain.setTargetAtTime(gain * 0.45, t + 0.015, 0.5);
+  g.gain.setTargetAtTime(0, end - 0.03, 0.07);
+  o.connect(g); o2.connect(g2).connect(g); g.connect(dest);
+  o.start(t); o2.start(t); o.stop(end + 0.5); o2.stop(end + 0.5);
+}
+function schedule(c, dest, sc, t0) {
+  sc.notes.forEach(n => tone(c, dest, n.m, t0 + n.t, n.dur, 0.26, 0.25));
+  sc.chords.forEach(h => {
+    tone(c, dest, h.bass, t0 + h.t, h.dur, 0.16, 0.3);
+    h.notes.forEach((m, i) => tone(c, dest, m, t0 + h.t + 0.02 * (i + 1), h.dur - 0.02 * (i + 1), 0.05, 0.1));
+  });
+}
+function stop() {
+  cancelAnimationFrame(raf);
+  if (ctx) { const c = ctx; out.gain.setTargetAtTime(0, c.currentTime, 0.03); setTimeout(() => c.close(), 250); ctx = null; }
+  spans.forEach(s => s.classList.remove('on', 'sung'));
+  $('stop').hidden = true;
+}
+function play(from) {
+  stop();
+  const sc = Song.score(from), off = from === 'verse' ? 0 : skip;
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  ctx.resume();
+  out = ctx.createGain(); out.gain.value = 0.8; out.connect(ctx.destination);
+  const t0 = ctx.currentTime + 0.15, mine = ctx;
+  schedule(ctx, out, sc, t0);
+  $('stop').hidden = false;
+  let k = -1;
+  const tick = () => {
+    if (ctx !== mine) return;
+    const t = ctx.currentTime - t0;
+    while (k + 1 < sc.notes.length && sc.notes[k + 1].t <= t) {
+      if (k >= 0) { spans[off + k].classList.remove('on'); spans[off + k].classList.add('sung'); }
+      k++; spans[off + k].classList.add('on');
+      const r = spans[off + k].getBoundingClientRect();
+      if (r.bottom > innerHeight - 40 || r.top < 60)
+        spans[off + k].scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
+    if (k >= 0 && t > sc.notes[k].t + sc.notes[k].dur) { spans[off + k].classList.remove('on'); spans[off + k].classList.add('sung'); }
+    if (t > sc.end + 0.6) { stop(); return; }
+    raf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+$('top').onclick = () => play('verse');
+$('ref').onclick = () => play('refrain');
+$('stop').onclick = stop;
+</script>
+</body>
+</html>
